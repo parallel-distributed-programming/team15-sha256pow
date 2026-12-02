@@ -1,5 +1,6 @@
 pow
 pow_cuda
 *.sass
-pow.cc.ipynb_checkpoints/
+pow.cc
+.ipynb_checkpoints/
 .sub-*

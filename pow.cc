@@ -17,6 +17,10 @@ std::uint32_t rotr(std::uint32_t x, unsigned n) {
 }
 
 Digest sha256(const std::string& message) {
+    if (message.size() > 119) {
+        throw std::invalid_argument("message too long");
+    }
+
     static constexpr std::uint32_t k[64] = {
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5,
         0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -39,17 +43,21 @@ Digest sha256(const std::string& message) {
                 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
 
     // Append 1 bit, zero padding, and the original bit length (big endian).
-    std::vector<std::uint8_t> data(message.begin(), message.end());
     const std::uint64_t bit_length = std::uint64_t(message.size()) * 8;
-    data.push_back(0x80);
-    while (data.size() % 64 != 56) {
-        data.push_back(0);
+    std::uint8_t data[128];
+    std::size_t len;
+    for (len = 0; len < message.size(); len++) {
+        data[len] = message[len];
+    }
+    data[len++] = 0x80;
+    while (len % 64 != 56) {
+        data[len++] = 0;
     }
     for (int shift = 56; shift >= 0; shift -= 8) {
-        data.push_back(static_cast<std::uint8_t>(bit_length >> shift));
+        data[len++] = static_cast<std::uint8_t>(bit_length >> shift);
     }
 
-    for (std::size_t offset = 0; offset < data.size(); offset += 64) {
+    for (std::size_t offset = 0; offset < len; offset += 64) {
         std::uint32_t w[64];
         for (int i = 0; i < 16; ++i) {
             const std::size_t p = offset + 4 * i;
@@ -197,8 +205,12 @@ int main(int argc, char** argv) {
         std::uint64_t attempts = 0, matches = 0, first_nonce = 0;
         Digest first_hash{};
         const auto begin = std::chrono::steady_clock::now();
+        std::string input;
+        input.reserve(prefix.size() + 20);
         for (std::uint64_t nonce = 0; nonce < limit; ++nonce) {
-            const Digest h = sha256(prefix + std::to_string(nonce));
+            input.assign(prefix);
+            input += std::to_string(nonce);
+            const Digest h = sha256(input);
             ++attempts;
             if (leading_zero_bits(h) >= bits) {
                 if (matches == 0) {

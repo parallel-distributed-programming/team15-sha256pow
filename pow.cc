@@ -67,6 +67,7 @@ Digest sha256(const std::string& message) {
                  | (std::uint32_t(data[p + 2]) << 8)
                  | std::uint32_t(data[p + 3]);
         }
+#pragma unroll
         for (int i = 16; i < 64; ++i) {
             const auto s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18)
                           ^ (w[i - 15] >> 3);
@@ -76,6 +77,7 @@ Digest sha256(const std::string& message) {
         }
         auto a = h[0], b = h[1], c = h[2], d = h[3];
         auto e = h[4], f = h[5], g = h[6], z = h[7];
+#pragma unroll
         for (int i = 0; i < 64; ++i) {
             const auto s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
             const auto choose = (e & f) ^ (~e & g);

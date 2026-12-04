@@ -1,4 +1,5 @@
 // Serial SHA-256 Proof of Work baseline. Standard library only, C++17.
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -207,18 +208,31 @@ int main(int argc, char** argv) {
         const auto begin = std::chrono::steady_clock::now();
         std::string input;
         input.reserve(prefix.size() + 20);
-        for (std::uint64_t nonce = 0; nonce < limit; ++nonce) {
-            input.assign(prefix);
-            input += std::to_string(nonce);
-            const Digest h = sha256(input);
-            ++attempts;
-            if (leading_zero_bits(h) >= bits) {
-                if (matches == 0) {
+        if (mode == "bench") {
+            first_nonce = limit;
+#pragma omp parallel for schedule(static) private(input) reduction(+:attempts,matches) reduction(min:first_nonce)
+            for (std::uint64_t nonce = 0; nonce < limit; ++nonce) {
+                input.assign(prefix);
+                input += std::to_string(nonce);
+                ++attempts;
+                if (leading_zero_bits(sha256(input)) >= bits) {
+                    first_nonce = std::min(first_nonce, nonce);
+                    ++matches;
+                }
+            }
+            if (matches > 0) {
+                first_hash = sha256(prefix + std::to_string(first_nonce));
+            }
+        } else {
+            for (std::uint64_t nonce = 0; nonce < limit; ++nonce) {
+                input.assign(prefix);
+                input += std::to_string(nonce);
+                const Digest h = sha256(input);
+                ++attempts;
+                if (leading_zero_bits(h) >= bits) {
                     first_nonce = nonce;
                     first_hash = h;
-                }
-                ++matches;
-                if (mode == "solve") {
+                    ++matches;
                     break;
                 }
             }
